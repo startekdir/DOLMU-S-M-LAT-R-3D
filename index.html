@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+body{margin:0;overflow:hidden;font-family:sans-serif;user-select:none;touch-action:none}
+#hud{position:fixed;top:8px;left:12px;right:12px;color:#fff;font-weight:bold;text-shadow:0 1px 3px #000}
+#msg{margin-top:4px;color:#ffe14d}
+button{position:fixed;bottom:14px;width:76px;height:76px;border-radius:50%;border:2px solid #fff;background:#0007;color:#fff;font-size:20px;font-weight:bold}
+</style></head><body>
+<div id="hud"><div id="st"></div><div id="msg">Durakta yavaşlayıp dur, yolcu al!</div></div>
+<button id="l" style="left:14px">◀</button><button id="r" style="left:104px">▶</button>
+<button id="g" style="right:14px">GAZ</button><button id="b" style="right:104px">FREN</button>
+<button id="h" style="right:14px;bottom:104px">KORNA</button>
+<script src="three.min.js"></script>
+<script>
+const T=THREE,S=new T.Scene();S.background=new T.Color(0x8ec9f0);S.fog=new T.Fog(0x8ec9f0,60,230);
+const C=new T.PerspectiveCamera(65,1,.1,300),R=new T.WebGLRenderer({antialias:true});
+R.shadowMap.enabled=true;R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.appendChild(R.domElement);
+function fit(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}onresize=fit;fit();
+S.add(new T.HemisphereLight(0xffffff,0x556644,.8));
+const sun=new T.DirectionalLight(0xfff2d0,.8);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30});S.add(sun,sun.target);
+const mats={},M=c=>mats[c]||(mats[c]=new T.MeshLambertMaterial({color:c}));
+const boxG=new T.BoxGeometry(1,1,1),wheelG=new T.CylinderGeometry(.45,.45,.35,16),headG=new T.SphereGeometry(.22,10,8);
+function box(p,w,h,d,c,x,y,z){const m=new T.Mesh(boxG,M(c));m.scale.set(w,h,d);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function wheels(g){for(const x of[-1.15,1.15])for(const z of[-1.6,1.6]){const w=new T.Mesh(wheelG,M(0x111111));w.rotation.z=Math.PI/2;w.position.set(x,.45,z);g.add(w)}}
+function vehicle(col,bus){const g=new T.Group();
+ box(g,2.3,.9,5,col,0,1,0);
+ box(g,2.2,bus?1:.7,bus?4.2:2.4,0x223344,0,bus?1.95:1.8,bus?.2:.3);
+ box(g,2.3,.2,bus?4.4:2.5,col,0,bus?2.55:2.2,bus?.2:.3);
+ if(bus){for(const z of[-1.9,-.5,.9,2.3])for(const x of[-1.12,1.12])box(g,.1,1,.15,col,x,1.95,z);
+  box(g,2.32,.15,5.02,0x1455c0,0,1.15,0);box(g,1.1,.3,.5,0xffffff,0,2.8,-1.5)}
+ for(const x of[-.75,.75]){box(g,.45,.25,.1,0xffffcc,x,1,-2.52);box(g,.45,.25,.1,0xcc1111,x,1,2.52)}
+ wheels(g);S.add(g);return g}
+const me=vehicle(0xffc400,true);
+const ground=box(S,200,.1,600,0x5f8f45,0,-.1,0),road=box(S,14,.1,600,0x3a3a40,0,-.03,0);
+const walks=[-9,9].map(x=>box(S,4,.25,600,0xaaa59c,x,0,0));
+const scroll=[];
+for(let i=0;i<60;i++){const o=box(S,.2,.05,3,i%3?0xffffff:0xffd000,[-3.5,3.5,0][i%3],.05,-Math.floor(i/3)*12);scroll.push({o,len:240})}
+const cols=[0xd9a066,0xc96f5a,0xe8dcc0,0x8fa9bf,0xb5c48f];
+for(let i=0;i<48;i++){const g=new T.Group(),side=i%2?1:-1,h=5+Math.random()*12;
+ box(g,8,h,8,cols[i%5],0,h/2,0);box(g,8.4,.4,8.4,0x8a3b2b,0,h+.2,0);
+ for(let y=2;y<h-1;y+=2.6)for(const z of[-2.5,0,2.5])box(g,.1,1.3,1.2,0x2b4a66,-side*4.05,y,z);
+ box(g,.3,.3,6,cols[(i+2)%5],-side*4.2,3,0);
+ box(g,.3,2,.3,0x6b4423,-side*6,1,5);box(g,1.8,1.8,1.8,0x2e7d32,-side*6,2.8,5);
+ g.position.set(side*16,0,-Math.floor(i/2)*11);S.add(g);scroll.push({o:g,len:264})}
+function person(x,z){const g=new T.Group(),c=cols[Math.random()*5|0];
+ box(g,.25,.8,.25,0x222233,-.15,.4,0);box(g,.25,.8,.25,0x222233,.15,.4,0);box(g,.65,.8,.35,c,0,1.2,0);
+ const h=new T.Mesh(headG,M(0xe0ac80));h.position.y=1.85;g.add(h);g.position.set(x,.1,z);return g}
+const stop=new T.Group();S.add(stop);let waiting=[];
+box(stop,.2,3,.2,0x555555,8,1.5,-4);box(stop,.2,1,1.6,0x1455c0,8,3.2,-4);box(stop,2,.2,6,0xcc2222,9.5,3,0);
+box(stop,.2,3,.2,0x555555,10.3,1.5,-2.8);box(stop,.2,3,.2,0x555555,10.3,1.5,2.8);box(stop,3,.05,9,0xffd000,5,.04,0);
+function newStop(){waiting.forEach(p=>stop.remove(p));waiting=[];const n=1+Math.random()*4|0;
+ for(let i=0;i<n;i++){const p=person(8.4,-2+i*1.3);stop.add(p);waiting.push(p)}stop.position.z=-160;used=false}
+let used,riders=[],money=0,fuel=100,speed=0,no=0;newStop();
+const traffic=[0,1,2,3,4].map(i=>{const g=vehicle([0xc62828,0xeeeeee,0x1565c0,0x333333,0x2e7d32][i]);const t={g,v:8+i};
+ g.position.set([-5,-1.8,1.8][i%3],0,-40-i*40);return t});
+const key={};for(const id of'lrgbh'){const e=document.getElementById(id);
+ e.onpointerdown=v=>{e.setPointerCapture(v.pointerId);key[id]=1;if(id=='h')horn()};e.onpointerup=e.onpointercancel=()=>key[id]=0}
+let ac;function horn(){ac=ac||new AudioContext();ac.resume();for(const f of[370,466]){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.08;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.4)}
+ traffic.forEach(t=>{if(Math.abs(t.g.position.x-me.position.x)<2&&t.g.position.z<0&&t.g.position.z>-30)t.g.position.x=t.g.position.x>-4?-5:-1.8})}
+const say=s=>document.getElementById('msg').textContent=s;
+me.position.x=1.8;let last=performance.now();
+function loop(now){const d=Math.min((now-last)/1000,.05);last=now;
+ speed+=(key.g&&fuel>0?9:-3)*d;if(key.b)speed-=18*d;speed=Math.max(0,Math.min(speed,28));
+ fuel=Math.max(0,fuel-speed*d*.04);
+ const steer=(key.r?1:0)-(key.l?1:0);
+ me.position.x=Math.max(-5.5,Math.min(5.5,me.position.x+steer*Math.min(speed,8)*d));me.rotation.y=-steer*Math.min(speed,10)*.012;
+ const dz=speed*d;
+ for(const s of scroll){s.o.position.z+=dz;if(s.o.position.z>24)s.o.position.z-=s.len}
+ stop.position.z+=dz;
+ if(!used&&Math.abs(stop.position.z)<6&&me.position.x>3&&speed<.5){used=true;no++;
+  let off=0;riders=riders.filter(n=>n>no||!++off);
+  let on=0;while(waiting.length&&riders.length<14){stop.remove(waiting.pop());riders.push(no+1+(Math.random()*3|0));on++}
+  money+=on*30;const need=100-fuel,cost=Math.min(money,Math.round(need*2));money-=cost;fuel+=cost/2;
+  say(on+' yolcu bindi (+'+on*30+' ₺), '+off+' indi. Benzin: -'+cost+' ₺')}
+ if(stop.position.z>25){if(!used)say('Durağı kaçırdın!');newStop()}
+ for(const t of traffic){const p=t.g.position;p.z+=(speed-t.v)*d;
+  if(p.z>30||p.z<-220){p.z=p.z>30?-200:20+Math.random()*9;p.x=[-5,-1.8,1.8][Math.random()*3|0]}
+  if(Math.abs(p.x-me.position.x)<2.3&&Math.abs(p.z)<5){money=Math.max(0,money-20);speed=0;p.z=-60;say('Kaza! -20 ₺')}}
+ if(fuel<=0&&speed==0){fuel=25;money=Math.max(0,money-60);say('Benzin bitti! Yedek bidon: -60 ₺')}
+ C.position.set(me.position.x*.7,6,11);C.lookAt(me.position.x*.7,1.5,-8);
+ sun.position.set(20,35,15);
+ document.getElementById('st').textContent=`₺ ${money}   Yolcu ${riders.length}/14   ${speed*3.6|0} km/s   Benzin %${fuel|0}   Durak ${Math.max(0,-stop.position.z|0)} m`;
+ R.render(S,C);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
